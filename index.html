@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calculadora Visual</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f5f1;
+      --panel: #ffffff;
+      --panel-2: #fbfaf7;
+      --text: #22211f;
+      --muted: #6f6a63;
+      --line: #ded9cf;
+      --line-strong: #c9c1b4;
+      --accent: #3f5f50;
+      --accent-2: #7a5e39;
+      --good: #2f6c4f;
+      --warn: #9a6b1f;
+      --bad: #a2463f;
+      --shadow: 0 12px 28px rgba(41, 36, 27, .08);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    button, input, select, textarea { font: inherit; }
+
+    .app {
+      width: min(1480px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 20px 0 28px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 4px 0 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.05;
+      letter-spacing: 0;
+      font-weight: 750;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .session-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 5px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .logout-btn { min-height: 32px; padding: 5px 10px; }
+
+    .login-screen {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .login-screen.open { display: flex; }
+
+    .auth-card {
+      width: min(100%, 390px);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .auth-card h1 { font-size: 28px; margin-bottom: 8px; }
+    .auth-card p { margin: 0 0 16px; color: var(--muted); }
+    .auth-card .field { margin-bottom: 12px; }
+
+    .login-logo {
+      display: block;
+      width: 92px;
+      height: 104px;
+      object-fit: contain;
+      margin: 0 auto 12px;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 16px;
+      margin-top: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .hint {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    form, .settings, .list-tools {
+      padding: 14px 16px 16px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .full { grid-column: 1 / -1; }
+
+    label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--text);
+      border-radius: 6px;
+      padding: 10px 11px;
+      outline: none;
+      min-height: 42px;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(63, 95, 80, .14);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text);
+      font-size: 14px;
+      margin-top: 2px;
+    }
+
+    .check-row input {
+      width: 18px;
+      height: 18px;
+      min-height: 18px;
+      accent-color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 9px;
+      margin-top: 14px;
+    }
+
+    button {
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      min-height: 40px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button:hover { border-color: var(--accent); color: var(--accent); }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .primary:hover { background: #344f42; color: #fff; }
+
+    .quiet {
+      color: var(--muted);
+      font-weight: 650;
+    }
+
+    .danger:hover { border-color: var(--bad); color: var(--bad); }
+
+    .settings {
+      display: grid;
+      grid-template-columns: minmax(130px, 220px);
+      gap: 12px;
+      align-items: end;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .list-tools {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .search { max-width: 360px; }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: calc(100vh - 275px);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 940px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    tbody tr:hover { background: #faf8f2; }
+
+    .name-cell strong { display: block; font-size: 15px; }
+    .name-cell span, .small { color: var(--muted); font-size: 12px; }
+    .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .muted { color: var(--muted); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill.done {
+      border-color: rgba(47, 108, 79, .35);
+      color: var(--good);
+      background: rgba(47, 108, 79, .08);
+    }
+
+    .pill.pending {
+      border-color: rgba(154, 107, 31, .35);
+      color: var(--warn);
+      background: rgba(154, 107, 31, .08);
+    }
+
+    .pill.draft {
+      border-color: rgba(111, 106, 99, .35);
+      color: var(--muted);
+      background: rgba(111, 106, 99, .08);
+    }
+
+    .boss-input {
+      display: grid;
+      grid-template-columns: minmax(96px, 1fr) 82px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .boss-input input { min-height: 36px; padding: 7px 8px; }
+    .boss-input button { min-height: 36px; padding: 7px 8px; font-size: 12px; }
+
+    .result-good { color: var(--good); font-weight: 750; }
+    .result-warn { color: var(--warn); font-weight: 750; }
+    .result-bad { color: var(--bad); font-weight: 750; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(78px, 1fr));
+      gap: 1px;
+      margin-top: 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--line);
+    }
+
+    .mode-card {
+      padding: 6px 7px;
+      background: #fff;
+      min-height: 44px;
+    }
+
+    .mode-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .mode-card strong { font-size: 13px; }
+
+    .mode-card.head {
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      min-height: auto;
+    }
+
+    .mode-card.tier {
+      background: var(--panel-2);
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 96px;
+    }
+
+    .small-btn {
+      min-height: 32px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .empty {
+      padding: 34px 18px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #22211f;
+      color: #fff;
+      padding: 11px 14px;
+      border-radius: 7px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: .18s ease;
+      pointer-events: none;
+      max-width: min(360px, calc(100% - 36px));
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1080px) {
+      main { grid-template-columns: 1fr; }
+      .table-wrap { max-height: none; }
+    }
+
+    @media (max-width: 680px) {
+      .app { width: min(100% - 20px, 1480px); padding-top: 12px; }
+      .grid, .settings { grid-template-columns: 1fr; }
+      .btn-row, .list-tools { flex-direction: column; align-items: stretch; }
+      .search { max-width: none; }
+      .cards { grid-template-columns: repeat(4, minmax(78px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-screen" id="authScreen">
+    <div class="auth-card">
+      <img class="login-logo" src="images.png" alt="Visual">
+      <div class="field">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" placeholder="Email">
+      </div>
+      <div class="field">
+        <label for="loginPassword">Contraseña</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Contraseña">
+      </div>
+      <button class="primary" type="button" id="loginBtn">Entrar</button>
+      <p class="hint" id="loginMsg"></p>
+    </div>
+  </div>
+
+  <div class="app" id="app" hidden>
+    <header>
+      <div class="brand">
+        <img class="brand-logo" src="images.png" alt="Visual">
+        <h1>Calculadora Visual</h1>
+      </div>
+      <div class="session-bar">
+        <span class="mode-badge" id="modeBadge">Conectando</span>
+        <button class="logout-btn" type="button" id="logoutBtn" hidden>Salir</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Nueva carga</h2>
+        </div>
+        <form id="itemForm">
+          <div class="grid">
+            <div class="full">
+              <label for="name">Nombre del artículo</label>
+              <input id="name" required maxlength="80" autocomplete="off" placeholder="Artículo">
+            </div>
+            <div class="full">
+              <label for="provider">Proveedor</label>
+              <input id="provider" maxlength="80" autocomplete="off" placeholder="Proveedor">
+            </div>
+            <div>
+              <label for="cost">Costo unitario</label>
+              <input id="cost" required type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+            </div>
+            <div>
+              <label for="qty">Cantidad</label>
+              <input id="qty" required type="number" min="1" step="1" inputmode="numeric" value="1">
+            </div>
+            <div>
+              <label for="extra">Flete por unidad</label>
+              <input id="extra" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="full">
+              <label for="note">Nota</label>
+              <textarea id="note" maxlength="220" placeholder="Medidas, color, observaciones..."></textarea>
+            </div>
+            <div class="full check-row">
+              <input id="assembly" type="checkbox" checked>
+              <span>Incluir armado aproximado: 4,5% del precio, máximo $1000.</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" type="submit">Agregar al listado</button>
+            <button class="quiet" type="button" id="resetForm">Limpiar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Listado para completar precios</h2>
+        </div>
+        <div class="settings">
+          <div>
+            <label for="filterStatus">Estado</label>
+            <select id="filterStatus">
+              <option value="all">Todos</option>
+              <option value="pending">Pendientes</option>
+              <option value="done">Completados</option>
+              <option value="draft">Borrador</option>
+            </select>
+          </div>
+        </div>
+        <div class="list-tools">
+          <input class="search" id="search" placeholder="Buscar artículo...">
+          <div class="btn-row" style="margin:0">
+            <button type="button" id="exportCsv">Exportar CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Artículo</th>
+                <th>Costo / flete / armado</th>
+                <th>Unid.</th>
+                <th>Mapa de precios</th>
+                <th>Precio final</th>
+                <th>Resultado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" class="empty" hidden>No hay artículos para mostrar.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="config.js?v=2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const STORE_KEY = "calculadora_llegadas_v1";
+    const SUPABASE_URL = window.APP_CONFIG?.SUPABASE_URL || "";
+    const SUPABASE_ANON_KEY = window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
+
+    const MODES = {
+      GETNET: "Getnet",
+      MP: "MP",
+      SHOPIFY: "Shopify"
+    };
+    const MODE_ORDER = ["GETNET", "MP", "SHOPIFY"];
+    const PRICE_TIERS = [
+      { label: "Mínimo", margin: 20 },
+      { label: "Aceptable", margin: 24 },
+      { label: "Bueno", margin: 27 },
+      { label: "Excelente", margin: 30 }
+    ];
+
+    let items = [];
+    let sb = null;
+    let currentUser = null;
+    let editingItemId = null;
+    const useSupabase = SUPABASE_URL.startsWith("https://") && SUPABASE_ANON_KEY.length > 20;
+
+    const $ = (id) => document.getElementById(id);
+    const money = (n) => "$ " + Number(n || 0).toLocaleString("es-UY", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    const money2 = (n) => "$ " + Number(n || 0).toLocaleString("es-UY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pct = (n) => Number(n || 0).toLocaleString("es-UY", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
+    const num = (value) => Number(String(value || "").replace(",", ".")) || 0;
+
+    function loadLocalItems() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalItems() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(items));
+    }
+
+    function mapDbItem(row) {
+      return {
+        id: row.id,
+        createdAt: row.created_at,
+        name: row.name || "",
+        provider: row.provider || "",
+        cost: Number(row.cost) || 0,
+        qty: Number(row.qty) || 1,
+        extra: Number(row.freight) || 0,
+        note: row.note || "",
+        assembly: Boolean(row.assembly),
+        finalPrice: Number(row.final_price) || 0,
+        finalMode: row.final_mode || "GETNET",
+        status: row.status || "pending"
+      };
+    }
+
+    function toDbItem(item) {
+      return {
+        name: item.name,
+        provider: item.provider,
+        cost: item.cost,
+        qty: item.qty,
+        freight: item.extra,
+        note: item.note,
+        assembly: item.assembly,
+        final_price: item.finalPrice,
+        final_mode: item.finalMode,
+        status: item.status
+      };
+    }
+
+    async function loadItems() {
+      if (!useSupabase) {
+        items = loadLocalItems();
+        return;
+      }
+
+      const { data, error } = await sb
+        .from("items")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      items = (data || []).map(mapDbItem);
+    }
+
+    async function createItem(item) {
+      if (!useSupabase) {
+        items.unshift(item);
+        saveLocalItems();
+        return;
+      }
+
+      const { data, error } = await sb
+        .from("items")
+        .insert(toDbItem(item))
+        .select("*")
+        .single();
+      if (error) throw error;
+      items.unshift(mapDbItem(data));
+    }
+
+    async function updateItem(item) {
+      if (!useSupabase) {
+        saveLocalItems();
+        return;
+      }
+
+      const { error } = await sb
+        .from("items")
+        .update(toDbItem(item))
+        .eq("id", item.id);
+      if (error) throw error;
+    }
+
+    async function deleteItem(id) {
+      if (!useSupabase) {
+        items = items.filter((entry) => entry.id !== id);
+        saveLocalItems();
+        return;
+      }
+
+      const { error } = await sb.from("items").delete().eq("id", id);
+      if (error) throw error;
+      items = items.filter((entry) => entry.id !== id);
+    }
+
+    function roundToNinety(value) {
+      if (!value) return 0;
+      return Math.ceil((value - 90) / 100) * 100 + 90;
+    }
+
+    function getRange(margin) {
+      if (margin < 15) return "bad";
+      if (margin < 20) return "bad";
+      if (margin < 24) return "warn";
+      return "good";
+    }
+
+    function compute(price, cost, freight, mode, assembly) {
+      const D = Number(price) || 0;
+      const C = Number(cost) || 0;
+      const E = Number(freight) || 0;
+      const arm = assembly ? Math.min(D * 0.045, 1000) : 0;
+      const vend = D * 0.012;
+      let tar = 0;
+      let iva = 0;
+      let hasIVA = true;
+      let creditTax = 0;
+
+      if (mode === "GETNET") {
+        tar = D * 0.048;
+        creditTax = D * 0.048 * 0.22;
+      } else if (mode === "MP") {
+        tar = D * 0.0658;
+        creditTax = D * 0.0598 * 0.22;
+      } else if (mode === "SHOPIFY") {
+        tar = D * 0.0948 * 1.22;
+        creditTax = D * 0.0948 * 0.22;
+      }
+
+      if (hasIVA) {
+        iva = (D / 1.22 * 0.22) - (C / 1.22 * 0.22) - creditTax;
+      }
+
+      const gain = D - C - E - arm - vend - tar - iva;
+      const margin = D > 0 ? gain / D * 100 : 0;
+      return { price: D, cost: C, freight: E, arm, vend, tar, iva, gain, margin, hasIVA };
+    }
+
+    function suggestedPrice(cost, freight, mode, targetMargin, assembly) {
+      if (!cost && !freight) return 0;
+      const totalCost = (Number(cost) || 0) + (Number(freight) || 0);
+      let low = Math.max(totalCost, 1);
+      let high = Math.max(totalCost * 5, 1000);
+
+      for (let i = 0; i < 20; i++) {
+        const r = compute(high, cost, freight, mode, assembly);
+        if (r.margin >= targetMargin) break;
+        high *= 1.7;
+      }
+
+      for (let i = 0; i < 55; i++) {
+        const mid = (low + high) / 2;
+        const r = compute(mid, cost, freight, mode, assembly);
+        if (r.margin >= targetMargin) high = mid;
+        else low = mid;
+      }
+
+      return roundToNinety(high);
+    }
+
+    function effectiveUnitCost(item) {
+      return (Number(item.cost) || 0) + (Number(item.extra) || 0);
+    }
+
+    function displayArmado(item, finalResult) {
+      if (finalResult) return finalResult.arm;
+      const guidePrice = suggestedPrice(item.cost, item.extra, "GETNET", 27, item.assembly);
+      return compute(guidePrice, item.cost, item.extra, "GETNET", item.assembly).arm;
+    }
+
+    function buildPriceMatrix(item) {
+      const head = [`<div class="mode-card head">Margen</div>`, ...MODE_ORDER.map((mode) => `<div class="mode-card head">${MODES[mode]}</div>`)];
+      const body = PRICE_TIERS.flatMap((tier) => [
+        `<div class="mode-card tier"><span>${tier.label}</span><strong>${tier.margin}%</strong></div>`,
+        ...MODE_ORDER.map((mode) => {
+          const price = suggestedPrice(item.cost, item.extra, mode, tier.margin, item.assembly);
+          return `<div class="mode-card"><span>${tier.margin}%</span><strong class="money">${money(price)}</strong></div>`;
+        })
+      ]);
+      return [...head, ...body].join("");
+    }
+
+    function resultClass(margin) {
+      return "result-" + getRange(margin);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function render() {
+      const status = $("filterStatus").value;
+      const query = $("search").value.trim().toLowerCase();
+
+      const visible = items.filter((item) => {
+        const matchesStatus = status === "all" || item.status === status;
+        const matchesQuery = !query || item.name.toLowerCase().includes(query) || (item.provider || "").toLowerCase().includes(query) || (item.note || "").toLowerCase().includes(query);
+        return matchesStatus && matchesQuery;
+      });
+
+      $("rows").innerHTML = visible.map((item) => {
+        const finalPrice = item.finalPrice || 0;
+        const finalMode = MODE_ORDER.includes(item.finalMode) ? item.finalMode : "GETNET";
+        const finalResult = finalPrice ? compute(finalPrice, item.cost, item.extra, finalMode, item.assembly) : null;
+        const armado = displayArmado(item, finalResult);
+        const unitCostWithArmado = effectiveUnitCost(item) + armado;
+        const armadoLabel = finalResult ? "armado" : "armado ref.";
+        const statusClass = item.status === "done" ? "done" : item.status === "draft" ? "draft" : "pending";
+        const statusLabel = item.status === "done" ? "Completado" : item.status === "draft" ? "Borrador" : "Pendiente";
+        const actionLabel = item.status === "draft" ? "Eliminar definitivo" : "Borrador";
+        const editButton = item.status !== "draft"
+          ? `<button class="small-btn" data-edit="${item.id}" type="button">Editar</button>`
+          : "";
+        const restoreButton = item.status === "draft" && finalPrice > 0
+          ? `<button class="small-btn" data-restore="${item.id}" type="button">Restaurar</button>`
+          : "";
+        const note = item.note ? `<span>${escapeHtml(item.note)}</span>` : "";
+        const provider = item.provider ? `<span>Proveedor: ${escapeHtml(item.provider)}</span>` : `<span>Proveedor sin cargar</span>`;
+        const finalBlock = finalResult
+          ? `<div class="${resultClass(finalResult.margin)}">${money2(finalResult.gain)}</div><div class="small">${pct(finalResult.margin)} sobre precio · ${MODES[finalMode]}</div>`
+          : `<span class="muted">Sin precio final</span>`;
+
+        return `
+          <tr>
+            <td class="name-cell">
+              <strong>${escapeHtml(item.name)}</strong>
+              <span>${new Date(item.createdAt).toLocaleDateString("es-UY")}</span>
+              ${provider}
+              ${note}
+            </td>
+            <td>
+              <div class="money">${money2(unitCostWithArmado)} / u.</div>
+              <div class="small">Costo ${money2(item.cost)} · flete/u ${money2(item.extra)} · ${armadoLabel} ${money2(armado)}</div>
+            </td>
+            <td class="money">${item.qty}</td>
+            <td><div class="cards">${buildPriceMatrix(item)}</div></td>
+            <td>
+              <div class="boss-input">
+                <input data-final="${item.id}" type="number" min="0" step="0.01" inputmode="decimal" value="${item.finalPrice || ""}" placeholder="0">
+                <button data-save="${item.id}" type="button">Guardar</button>
+              </div>
+              <div class="small" style="margin-top:6px">
+                <select data-mode="${item.id}">
+                  ${MODE_ORDER.map((mode) => `<option value="${mode}"${finalMode === mode ? " selected" : ""}>${MODES[mode]}</option>`).join("")}
+                </select>
+              </div>
+            </td>
+            <td>
+              <span class="pill ${statusClass}">${statusLabel}</span>
+              <div style="margin-top:7px">${finalBlock}</div>
+            </td>
+            <td>
+              <div class="action-stack">
+                ${editButton}
+                ${restoreButton}
+                <button class="danger small-btn" data-delete="${item.id}" type="button">${actionLabel}</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      $("empty").hidden = visible.length > 0;
+    }
+
+    function toast(message) {
+      const el = $("toast");
+      el.textContent = message;
+      el.classList.add("show");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    $("itemForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const name = $("name").value.trim();
+      const cost = num($("cost").value);
+      const qty = Math.max(1, Math.floor(num($("qty").value)));
+      if (!name || !cost || !qty) {
+        toast("Falta nombre, costo o cantidad.");
+        return;
+      }
+
+      const existing = editingItemId ? items.find((entry) => entry.id === editingItemId) : null;
+      const item = existing || {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        createdAt: new Date().toISOString(),
+        finalPrice: 0,
+        finalMode: "GETNET",
+        status: "pending"
+      };
+
+      item.name = name;
+      item.provider = $("provider").value.trim();
+      item.cost = cost;
+      item.qty = qty;
+      item.extra = num($("extra").value);
+      item.note = $("note").value.trim();
+      item.assembly = $("assembly").checked;
+
+      try {
+        if (existing) await updateItem(item);
+        else await createItem(item);
+        const wasEditing = Boolean(existing);
+        editingItemId = null;
+        $("itemForm").reset();
+        $("qty").value = 1;
+        $("assembly").checked = true;
+        document.querySelector('#itemForm button[type="submit"]').textContent = "Agregar al listado";
+        render();
+        toast(wasEditing ? "Artículo actualizado." : "Artículo agregado al listado.");
+      } catch (error) {
+        toast("No se pudo guardar: " + (error.message || error));
+      }
+    });
+
+    $("resetForm").addEventListener("click", () => {
+      editingItemId = null;
+      $("itemForm").reset();
+      $("qty").value = 1;
+      $("assembly").checked = true;
+      document.querySelector('#itemForm button[type="submit"]').textContent = "Agregar al listado";
+    });
+
+    $("rows").addEventListener("click", async (event) => {
+      const saveId = event.target.dataset.save;
+      const deleteId = event.target.dataset.delete;
+      const restoreId = event.target.dataset.restore;
+      const editId = event.target.dataset.edit;
+
+      if (saveId) {
+        const item = items.find((entry) => entry.id === saveId);
+        if (!item) return;
+        const input = document.querySelector(`[data-final="${CSS.escape(saveId)}"]`);
+        const mode = document.querySelector(`[data-mode="${CSS.escape(saveId)}"]`);
+        item.finalPrice = num(input.value);
+        item.finalMode = mode.value;
+        item.status = item.finalPrice > 0 ? "done" : "pending";
+        try {
+          await updateItem(item);
+          render();
+          toast("Precio final guardado.");
+        } catch (error) {
+          toast("No se pudo guardar: " + (error.message || error));
+        }
+      }
+
+      if (editId) {
+        const item = items.find((entry) => entry.id === editId);
+        if (!item) return;
+        editingItemId = editId;
+        $("name").value = item.name || "";
+        $("provider").value = item.provider || "";
+        $("cost").value = item.cost || "";
+        $("qty").value = item.qty || 1;
+        $("extra").value = item.extra || "";
+        $("note").value = item.note || "";
+        $("assembly").checked = Boolean(item.assembly);
+        document.querySelector('#itemForm button[type="submit"]').textContent = "Guardar cambios";
+        $("name").focus();
+        toast("Editando artículo.");
+      }
+
+      if (deleteId) {
+        const item = items.find((entry) => entry.id === deleteId);
+        if (!item) return;
+
+        if (item.status === "draft") {
+          const ok = window.confirm(`Eliminar definitivamente "${item.name}"? Esta acción no se puede deshacer.`);
+          if (!ok) return;
+          try {
+            await deleteItem(deleteId);
+            render();
+            toast("Artículo eliminado definitivamente.");
+          } catch (error) {
+            toast("No se pudo eliminar: " + (error.message || error));
+          }
+          return;
+        } else {
+          item.status = "draft";
+        }
+
+        try {
+          await updateItem(item);
+          render();
+          toast("Artículo movido a borrador.");
+        } catch (error) {
+          toast("No se pudo mover a borrador: " + (error.message || error));
+        }
+      }
+
+      if (restoreId) {
+        const item = items.find((entry) => entry.id === restoreId);
+        if (!item) return;
+        if (!item.finalPrice) {
+          toast("Para restaurar como completado, primero cargá un precio final.");
+          return;
+        }
+        item.status = "done";
+        try {
+          await updateItem(item);
+          render();
+          toast("Artículo restaurado a completados.");
+        } catch (error) {
+          toast("No se pudo restaurar: " + (error.message || error));
+        }
+      }
+    });
+
+    $("rows").addEventListener("change", async (event) => {
+      const modeId = event.target.dataset.mode;
+      if (!modeId) return;
+      const item = items.find((entry) => entry.id === modeId);
+      if (!item) return;
+      item.finalMode = event.target.value;
+      try {
+        await updateItem(item);
+        render();
+      } catch (error) {
+        toast("No se pudo cambiar el modo: " + (error.message || error));
+      }
+    });
+
+    ["filterStatus", "search"].forEach((id) => {
+      $(id).addEventListener(id === "search" ? "input" : "change", render);
+    });
+
+    $("exportCsv").addEventListener("click", () => {
+      const headers = ["nombre", "proveedor", "costo_unitario", "flete_unitario", "armado_referencia", "costo_unitario_con_armado", "cantidad", "precio_getnet_27", "precio_mp_27", "precio_shopify_27", "precio_final", "modo_final", "estado", "nota"];
+      const rows = items.map((item) => {
+        const finalMode = MODE_ORDER.includes(item.finalMode) ? item.finalMode : "GETNET";
+        const finalResult = item.finalPrice ? compute(item.finalPrice, item.cost, item.extra, finalMode, item.assembly) : null;
+        const armado = displayArmado(item, finalResult);
+        return [
+          item.name,
+          item.provider || "",
+          (Number(item.cost) || 0).toFixed(2),
+          (Number(item.extra) || 0).toFixed(2),
+          armado.toFixed(2),
+          (effectiveUnitCost(item) + armado).toFixed(2),
+          item.qty,
+          suggestedPrice(item.cost, item.extra, "GETNET", 27, item.assembly),
+          suggestedPrice(item.cost, item.extra, "MP", 27, item.assembly),
+          suggestedPrice(item.cost, item.extra, "SHOPIFY", 27, item.assembly),
+          item.finalPrice || "",
+          item.finalMode || "",
+          item.status,
+          item.note || ""
+        ];
+      });
+      const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "calculadora-llegadas.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    $("loginBtn").addEventListener("click", async () => {
+      if (!sb) return;
+      $("loginMsg").textContent = "";
+      const email = $("loginEmail").value.trim();
+      const password = $("loginPassword").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        $("loginMsg").textContent = "No se pudo ingresar: " + (error.message || "revisá email y contraseña.");
+        return;
+      }
+      await startSharedApp();
+    });
+
+    $("loginPassword").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") $("loginBtn").click();
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      if (!sb) return;
+      await sb.auth.signOut();
+      currentUser = null;
+      items = [];
+      $("app").hidden = true;
+      $("authScreen").classList.add("open");
+      $("loginPassword").value = "";
+      $("loginMsg").textContent = "";
+    });
+
+    async function startSharedApp() {
+      const { data } = await sb.auth.getUser();
+      currentUser = data.user;
+      await loadItems();
+      $("authScreen").classList.remove("open");
+      $("app").hidden = false;
+      $("logoutBtn").hidden = false;
+      $("modeBadge").textContent = currentUser?.email || "Supabase";
+      render();
+    }
+
+    async function init() {
+      if (!useSupabase) {
+        if (location.protocol === "http:" || location.protocol === "https:") {
+          $("authScreen").classList.add("open");
+          $("loginMsg").textContent = "Falta configuración de Supabase en el deploy. Revisá GitHub Pages y Actions secrets.";
+          return;
+        }
+
+        items = loadLocalItems();
+        $("app").hidden = false;
+        $("modeBadge").textContent = "Modo local";
+        render();
+        return;
+      }
+
+      if (!window.supabase) {
+        $("authScreen").classList.add("open");
+        $("loginMsg").textContent = "No se pudo cargar Supabase. Revisá la conexión.";
+        return;
+      }
+
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { data } = await sb.auth.getSession();
+      if (data.session) {
+        await startSharedApp();
+      } else {
+        $("authScreen").classList.add("open");
+      }
+    }
+
+    init().catch((error) => {
+      toast("Error al iniciar: " + (error.message || error));
+    });
+  </script>
+</body>
+</html>
