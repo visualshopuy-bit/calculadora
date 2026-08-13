@@ -272,6 +272,7 @@
     }
 
     .search { max-width: 360px; }
+    .file-input { display: none; }
 
     .table-wrap {
       overflow: auto;
@@ -535,8 +536,10 @@
         <div class="list-tools">
           <input class="search" id="search" placeholder="Buscar artículo...">
           <div class="btn-row" style="margin:0">
+            <button type="button" id="importCsv">Importar CSV facturas</button>
             <button type="button" id="exportCsv">Exportar CSV</button>
           </div>
+          <input class="file-input" id="importCsvFile" type="file" accept=".csv,text/csv">
         </div>
         <div class="table-wrap">
           <table>
@@ -874,6 +877,96 @@
       toast.timer = setTimeout(() => el.classList.remove("show"), 2200);
     }
 
+    function parseCsv(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let quoted = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+
+        if (quoted) {
+          if (char === '"' && next === '"') {
+            cell += '"';
+            i++;
+          } else if (char === '"') {
+            quoted = false;
+          } else {
+            cell += char;
+          }
+        } else if (char === '"') {
+          quoted = true;
+        } else if (char === ",") {
+          row.push(cell);
+          cell = "";
+        } else if (char === "\n") {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+        } else if (char !== "\r") {
+          cell += char;
+        }
+      }
+
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      return rows;
+    }
+
+    function yesNo(value) {
+      const clean = String(value || "").trim().toLowerCase();
+      return ["si", "s", "true", "1", "yes", "y"].includes(clean);
+    }
+
+    async function importItemsFromCsv(file) {
+      const rows = parseCsv(await file.text());
+      if (rows.length < 2) {
+        toast("El CSV no tiene filas para importar.");
+        return;
+      }
+
+      const headers = rows[0].map((header) => header.trim().toLowerCase());
+      const index = (name) => headers.indexOf(name);
+      const missing = ["nombre", "costo_unitario"].filter((name) => index(name) === -1);
+      if (missing.length) {
+        toast("Faltan columnas: " + missing.join(", "));
+        return;
+      }
+
+      let imported = 0;
+      for (const row of rows.slice(1)) {
+        const get = (name) => {
+          const pos = index(name);
+          return pos >= 0 ? row[pos] || "" : "";
+        };
+        const name = get("nombre").trim();
+        const cost = num(get("costo_unitario"));
+        if (!name || !cost) continue;
+
+        await createItem({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + imported),
+          createdAt: new Date().toISOString(),
+          name,
+          provider: get("proveedor").trim(),
+          cost,
+          qty: Math.max(1, Math.floor(num(get("cantidad")) || 1)),
+          extra: num(get("flete_unitario")),
+          note: get("nota").trim(),
+          assembly: yesNo(get("armado")),
+          finalPrice: 0,
+          finalMode: "GETNET",
+          status: "pending"
+        });
+        imported++;
+      }
+
+      render();
+      toast(imported ? `Importados ${imported} artÃ­culos.` : "No se importaron artÃ­culos.");
+    }
+
     $("itemForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       const name = $("name").value.trim();
@@ -1059,6 +1152,22 @@
       a.download = "calculadora-llegadas.csv";
       a.click();
       URL.revokeObjectURL(url);
+    });
+
+    $("importCsv").addEventListener("click", () => {
+      $("importCsvFile").click();
+    });
+
+    $("importCsvFile").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        await importItemsFromCsv(file);
+      } catch (error) {
+        toast("No se pudo importar: " + (error.message || error));
+      } finally {
+        event.target.value = "";
+      }
     });
 
     $("loginBtn").addEventListener("click", async () => {
