@@ -11,11 +11,14 @@ const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".
 const PDF_EXTS = new Set([".pdf"]);
 const DEFAULT_INPUT = "facturas";
 const DEFAULT_OUTPUT = path.join("outputs", "facturas-import.csv");
+const DOLAR_A_PESOS = 42;
 
 const ARMADO_SI = [
   "aparador", "biblioteca", "butaca", "cama", "comoda", "comodin", "consola",
-  "despensero", "escritorio", "estanteria", "mesa", "modular", "mueble",
-  "placard", "rack", "repisa", "ropero", "silla", "vajillero", "zapatero"
+  "desayunador", "despensero", "escritorio", "estanteria", "mesa", "modular",
+  "mueble", "multiuso", "placard", "rack", "repisa", "ropero", "silla",
+  "vajillero", "zapatero", "buffet", "comedor", "cristalero", "cucheta",
+  "cajonera"
 ];
 
 const ARMADO_NO = [
@@ -28,7 +31,9 @@ const ARMADO_NO = [
 const LINEAS_IGNORADAS = [
   "subtotal", "total", "iva", "rut", "r.u.t", "factura", "boleta", "credito",
   "debito", "descuento", "redondeo", "vendedor", "fecha", "direccion",
-  "telefono", "moneda", "importe", "precio", "cantidad", "descripcion"
+  "telefono", "moneda", "importe", "precio", "cantidad", "descripcion",
+  "pagina", "solicitud de cotizacion", "uruguay", "http://", "https://",
+  "terminos de pago"
 ];
 
 function sinAcentos(value) {
@@ -140,6 +145,39 @@ function extraerItems(texto, archivo) {
   return items;
 }
 
+function limpiarDescripcionProducto(value) {
+  return String(value || "")
+    .replace(/^\s*\[[^\]]+\]\s*/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+function extraerProductosSinCostoDesdeTextoPdf(texto, archivo) {
+  const lineas = texto.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const productos = [];
+
+  for (const linea of lineas) {
+    const match = linea.match(/^\[[^\]]+\]\s+(.+?)(?:\s+\d{1,2}\/\d{1,2}\/\d{4})?\s+(\d+(?:[,.]\d+)?)\s*$/);
+    if (!match) continue;
+    const nombre = limpiarDescripcionProducto(match[1]);
+    if (!nombre) continue;
+    productos.push({
+      archivo: path.basename(archivo),
+      observacion: "Producto detectado, pero el PDF no trae costo/precio para importar",
+      nombre,
+      cantidad: Math.max(1, Math.floor(parseNumero(match[2]) || 1))
+    });
+  }
+
+  return productos;
+}
+
+function tieneColumnaDeCosto(texto) {
+  const n = normalizar(texto);
+  return /\b(precio|importe|costo|unitario|subtotal|valor|monto)\b/.test(n);
+}
+
 async function listarFacturas(carpeta) {
   const entries = await fs.readdir(carpeta, { withFileTypes: true });
   const files = [];
@@ -183,6 +221,81 @@ async function extraerTextoPdf(pdfPath) {
   return pages.join("\n");
 }
 
+async function extraerItemsPdfEstructurado(pdfPath) {
+  const data = new Uint8Array(await fs.readFile(pdfPath));
+  const pdf = await getDocument({ data, disableWorker: true }).promise;
+  const items = [];
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const lines = new Map();
+
+    for (const item of content.items) {
+      const text = String(item.str || "").replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const y = Math.round((item.transform?.[5] || 0) / 3) * 3;
+      if (!lines.has(y)) lines.set(y, []);
+      lines.get(y).push({
+        x: item.transform?.[4] || 0,
+        text
+      });
+    }
+
+    let current = null;
+    const orderedLines = [...lines.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([y, parts]) => ({
+        y,
+        parts: parts.sort((a, b) => a.x - b.x)
+      }));
+
+    for (const line of orderedLines) {
+      const descParts = line.parts.filter((part) => part.x < 230).map((part) => part.text);
+      const desc = descParts.join(" ").trim();
+      const qtyText = line.parts.find((part) => part.x >= 235 && part.x < 295)?.text || "";
+      const unitText = line.parts.find((part) => part.x >= 295 && part.x < 350)?.text || "";
+      const startsProduct = /^\[[^\]]+\]\s+/.test(desc);
+
+      if (startsProduct) {
+        if (current && current.name && current.cost) items.push(current);
+        current = {
+          name: limpiarDescripcionProducto(desc),
+          qty: Math.max(1, Math.floor(parseNumero(qtyText) || 1)),
+          cost: parseNumero(unitText),
+          lastY: line.y
+        };
+        continue;
+      }
+
+      if (!current) continue;
+
+      const descIgnorada = LINEAS_IGNORADAS.some((word) => normalizar(desc).includes(word));
+      if (desc && !descIgnorada && !qtyText && !unitText && line.y >= current.lastY - 24) {
+        current.name = `${current.name} ${desc}`.replace(/\s{2,}/g, " ").trim().slice(0, 80);
+        current.lastY = line.y;
+        continue;
+      }
+
+      if (qtyText && !current.qty) current.qty = Math.max(1, Math.floor(parseNumero(qtyText) || 1));
+      if (unitText && !current.cost) current.cost = parseNumero(unitText);
+      current.lastY = line.y;
+    }
+
+    if (current && current.name && current.cost) items.push(current);
+  }
+
+  return items.map((item) => ({
+    nombre: item.name,
+    proveedor: "Visual Shop",
+    costo_unitario: Math.round(item.cost * DOLAR_A_PESOS * 100) / 100,
+    cantidad: item.qty || 1,
+    armado: llevaArmado(item.name) ? "si" : "no",
+    flete_unitario: 0,
+    nota: `PDF: USD ${item.cost} x ${DOLAR_A_PESOS}. Revisar contra ${path.basename(pdfPath)}`
+  }));
+}
+
 async function renderizarPdf(pdfPath, outputDir) {
   await fs.mkdir(outputDir, { recursive: true });
   const prefix = path.join(outputDir, path.basename(pdfPath, path.extname(pdfPath)));
@@ -216,7 +329,7 @@ async function main() {
     return worker;
   };
   const filas = [];
-  const errores = [];
+  const revisiones = [];
 
   for (const factura of facturas) {
     console.log(`Leyendo ${factura}...`);
@@ -225,10 +338,28 @@ async function main() {
       let items = [];
 
       if (PDF_EXTS.has(ext)) {
+        items = await extraerItemsPdfEstructurado(factura).catch(() => []);
+        if (items.length) {
+          filas.push(...items);
+          continue;
+        }
+
         const textoPdf = await extraerTextoPdf(factura).catch(() => "");
-        items = extraerItems(textoPdf, factura);
+        const productosSinCosto = extraerProductosSinCostoDesdeTextoPdf(textoPdf, factura);
+        if (productosSinCosto.length && !tieneColumnaDeCosto(textoPdf)) {
+          revisiones.push(...productosSinCosto);
+          items = [];
+        } else {
+          items = extraerItems(textoPdf, factura);
+        }
 
         if (!items.length) {
+          if (productosSinCosto.length && !revisiones.some((row) => row.archivo === path.basename(factura))) {
+            revisiones.push(...productosSinCosto);
+          }
+        }
+
+        if (!items.length && !revisiones.some((row) => row.archivo === path.basename(factura))) {
           const pageDir = path.join(tmpDir, path.basename(factura, ext));
           const paginas = await renderizarPdf(factura, pageDir);
           for (const pagina of paginas) {
@@ -244,11 +375,23 @@ async function main() {
       }
 
       if (!items.length) {
-        errores.push([path.basename(factura), "No se detectaron lineas claras de productos"]);
+        if (!revisiones.some((row) => row.archivo === path.basename(factura))) {
+          revisiones.push({
+            archivo: path.basename(factura),
+            observacion: "No se detectaron lineas claras de productos con costo",
+            nombre: "",
+            cantidad: ""
+          });
+        }
       }
       filas.push(...items);
     } catch (error) {
-      errores.push([path.basename(factura), error.message || String(error)]);
+      revisiones.push({
+        archivo: path.basename(factura),
+        observacion: error.message || String(error),
+        nombre: "",
+        cantidad: ""
+      });
     }
   }
 
@@ -262,15 +405,16 @@ async function main() {
   ].join("\n");
   await fs.writeFile(outputFile, csv, "utf8");
 
-  if (errores.length) {
+  if (revisiones.length) {
     const errorFile = outputFile.replace(/\.csv$/i, "-revisar.csv");
     const errorCsv = [
-      ["archivo", "observacion"].map(csvCell).join(","),
-      ...errores.map((row) => row.map(csvCell).join(","))
+      ["archivo", "observacion", "nombre", "cantidad"].map(csvCell).join(","),
+      ...revisiones.map((row) => [row.archivo, row.observacion, row.nombre, row.cantidad].map(csvCell).join(","))
     ].join("\n");
     await fs.writeFile(errorFile, errorCsv, "utf8");
     console.log(`Listo: ${filas.length} filas en ${outputFile}. Revisar dudas en ${errorFile}.`);
   } else {
+    await fs.rm(outputFile.replace(/\.csv$/i, "-revisar.csv"), { force: true }).catch(() => {});
     console.log(`Listo: ${filas.length} filas en ${outputFile}.`);
   }
 }
